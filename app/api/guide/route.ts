@@ -151,7 +151,7 @@ export async function POST(request: Request) {
 
     let guide: unknown;
     try {
-      guide = JSON.parse(raw.replace(/^\`\`\`(?:json)?\s*/i, "").replace(/\s*\`\`\`$/, ""));
+      guide = JSON.parse(raw);
     } catch {
       return NextResponse.json({ error: "The AI returned an unreadable guide. Please try again." }, { status: 502 });
     }
