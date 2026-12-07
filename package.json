@@ -25,6 +25,7 @@
     "eslint-config-next": "^15.2.4",
     "typescript": "^5.8.2",
     "tailwindcss": "^4.0.12",
-    "@tailwindcss/postcss": "^4.0.12"
+    "@tailwindcss/postcss": "^4.0.12",
+    "@types/bcryptjs": "^2.4.6"
   }
 }
