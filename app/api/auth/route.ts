@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
 import { createHash, randomBytes } from "node:crypto";
-import { ObjectId } from "mongodb";
 import bcrypt from "bcryptjs";
 import { getDb } from "@/lib/mongodb";
 import { clearSession, createSession, getSessionUser } from "@/lib/auth";
@@ -16,9 +15,9 @@ export async function POST(request: Request) {
   try {
     const body = await request.json();
     const action = String(body.action || "");
+    if (action === "signout") { await clearSession(); return NextResponse.json({ ok: true }); }
     const db = await getDb();
     const users = db.collection("users");
-    if (action === "signout") { await clearSession(); return NextResponse.json({ ok: true }); }
     if (action === "signup") {
       const email = normalizeEmail(body.email), password = typeof body.password === "string" ? body.password : "", fullName = typeof body.fullName === "string" ? body.fullName.trim().slice(0,100) : "";
       if (!email.includes("@") || password.length < 8 || !fullName) return NextResponse.json({ error: "Enter your name, a valid email, and a password of at least 8 characters." }, { status: 400 });
