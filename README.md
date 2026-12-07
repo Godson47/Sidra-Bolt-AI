@@ -1,41 +1,40 @@
 # SIDRA BOLT AI
+A warm, premium everyday AI guide for cooking, home tasks, repairs, and learning practical skills.
 
-**Your everyday AI guide.** SIDRA BOLT turns everyday questions into practical, personalised, step-by-step guidance.
+## Included in this release
+- Golden-brown / ivory light theme and espresso / gold dark theme.
+- Animated rotating editorial hero with photography, story indicators, and previous/next controls.
+- Responsive mobile navigation and task experience.
+- Guest mode for trying the product without an account; guest tasks are not persisted.
+- Supabase email/password sign-up, sign-in, sign-out, and forgot-password email flow.
+- Authenticated saved-guide history stored in Supabase with row-level security.
+- Browser speech recognition for voice input (browser support and microphone permission required).
+- Browser speech synthesis for reading guide steps aloud; text reading remains available.
+- Image attachment and server-side OpenAI guide endpoint.
 
-## MVP features
-- Responsive web experience with adaptive light/dark themes.
-- Guided task interface with progress, materials, safety notes, and tips.
-- Categories for cooking, DIY & repairs, home & cleaning, and beauty & care.
-- Image attachment for multimodal prompts (up to 4 MB).
-- Saved guides and history in browser local storage.
-- Server-side AI endpoint; provider keys never need to be exposed in client code.
-- Helpful error states when the AI provider is not configured or unavailable.
+## Required environment variables
+Set these in Vercel Project Settings → Environment Variables (Production and Preview as appropriate):
+- `OPENAI_API_KEY`: server-only OpenAI API key.
+- `OPENAI_MODEL`: optional; defaults to `gpt-4o-mini`.
+- `NEXT_PUBLIC_SUPABASE_URL`: Supabase project URL.
+- `NEXT_PUBLIC_SUPABASE_ANON_KEY`: Supabase publishable/anon key (never use a service-role key in the browser).
 
-## Stack
-- Next.js App Router, React, TypeScript
-- CSS design system with responsive layouts
-- OpenAI Chat Completions API through a server-side route
+## Database setup
+1. Open the Supabase project SQL Editor.
+2. Run `supabase/schema.sql`.
+3. In Supabase Authentication settings, configure the site URL and allowed redirect URLs for the deployed domain and local development.
+4. Enable email confirmation if desired and configure a production email SMTP provider for reliable confirmation/reset delivery.
 
-## Run locally
-1. Install Node.js 20.9+ (Node 22 LTS recommended).
-2. Install packages: `npm install`
-3. Copy `.env.example` to `.env.local`.
-4. Add your API key to `OPENAI_API_KEY` and optionally set `OPENAI_MODEL`.
-5. Start development: `npm run dev`
-6. Open http://localhost:3000
+## Local development
+1. Use Node.js 20.9+ (Node 22 LTS recommended).
+2. `npm install`
+3. Copy `.env.example` to `.env.local` and fill in the variables.
+4. `npm run dev`
+5. `npm run build` before deployment.
 
-Without an API key, the interface still loads, but live guide generation reports that AI is not configured.
-
-## Deploy to Vercel
-Import this repository in Vercel, use the Next.js framework preset, and add `OPENAI_API_KEY` (and optionally `OPENAI_MODEL`) to the project's Environment Variables for Preview and Production. Redeploy after adding variables.
-
-## Safety and privacy notes
-- API keys are read only on the server.
-- Images are validated by MIME type and size before being submitted to the server.
-- Saved task history is local to the current browser and is not synced between devices.
-- Do not submit sensitive personal information or private images.
-- AI guidance can be wrong. Follow product labels, professional guidance, and local safety requirements. For emergencies, contact local emergency services.
-- Before public launch, add authentication, server-side rate limiting/quotas, privacy and terms pages, production monitoring, and a persistent database if cross-device sync is required.
-
-## Current scope
-This is an initial deployable web MVP foundation, not a finished medical or safety-critical product. Voice input, accounts, cloud-synced history, and admin management are planned follow-up features.
+## Important scope / production checklist
+- Hero storytelling uses photographic slides and CSS transitions. Short AI-generated video clips are not generated or hosted by this repository; add licensed/self-produced video assets when available.
+- Voice input/output uses the browser Web Speech APIs, not a guaranteed cross-browser service. Unsupported browsers fall back to text.
+- Password reset uses Supabase's hosted email flow; configure the deployed redirect URL and reliable SMTP.
+- Before public launch, configure provider-side rate limiting/quotas for the AI endpoint, monitor spend, set usage caps, verify password reset and confirmation emails, test on real mobile devices, and publish privacy/terms/contact pages. Add abuse protection/CAPTCHA if public signups attract spam.
+- Do not put server API secrets in `NEXT_PUBLIC_*` variables. Never use Supabase service-role keys in the browser.
