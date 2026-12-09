@@ -87,7 +87,7 @@ export async function POST(request: Request) {
       if (!record || typeof record.passwordHash !== "string" || !(await bcrypt.compare(password, record.passwordHash))) {
         return NextResponse.json({ error: "Email or password is incorrect." }, { status: 401 });
       }
-      await createSession({ _id: record._id, email: record.email, fullName: record.fullName || "" });
+      await createSession({ _id: record._id, email: record.email, fullName: record.fullName || "", sessionVersion: typeof record.sessionVersion === "number" ? record.sessionVersion : 0 });
       return NextResponse.json({ user: { id: record._id.toString(), email, user_metadata: { full_name: record.fullName || "" } } }, { headers: { "Cache-Control": "no-store" } });
     }
 
@@ -134,10 +134,17 @@ export async function POST(request: Request) {
       if (!record) {
         return NextResponse.json({ error: "This password reset link is invalid or has expired. Request a new one." }, { status: 400 });
       }
-      await users.updateOne(
-        { _id: record._id },
-        { $set: { passwordHash: await bcrypt.hash(password, 12), updatedAt: new Date() }, $unset: { resetTokenHash: "", resetTokenExpires: "" } }
+      const resetResult = await users.updateOne(
+        { _id: record._id, resetTokenHash: hash(token), resetTokenExpires: { $gt: new Date() } },
+        {
+          $set: { passwordHash: await bcrypt.hash(password, 12), updatedAt: new Date() },
+          $inc: { sessionVersion: 1 },
+          $unset: { resetTokenHash: "", resetTokenExpires: "" },
+        }
       );
+      if (resetResult.modifiedCount !== 1) {
+        return NextResponse.json({ error: "This password reset link is invalid or has expired. Request a new one." }, { status: 400 });
+      }
       await clearSession();
       return NextResponse.json({ message: "Your password has been updated. You can now sign in." }, { headers: { "Cache-Control": "no-store" } });
     }
