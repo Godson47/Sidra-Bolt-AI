@@ -22,7 +22,9 @@ export async function getDb(): Promise<Db> {
     indexesReady = Promise.all([
       db.collection("users").createIndex({ email: 1 }, { unique: true, name: "users_email_unique" }),
       db.collection("saved_tasks").createIndex({ userId: 1, createdAt: -1 }, { name: "saved_tasks_user_created" }),
-      db.collection("users").createIndex({ resetTokenHash: 1 }, { sparse: true, name: "users_reset_token" })
+      db.collection("users").createIndex({ resetTokenHash: 1 }, { sparse: true, name: "users_reset_token" }),
+      db.collection("api_rate_limits").createIndex({ key: 1, windowStart: 1 }, { unique: true, name: "api_rate_limit_bucket_unique" }),
+      db.collection("api_rate_limits").createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0, name: "api_rate_limit_ttl" })
     ]).then(() => undefined);
   }
   await indexesReady;
