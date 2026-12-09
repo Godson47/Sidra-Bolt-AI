@@ -1,5 +1,4 @@
 import { createHmac } from "node:crypto";
-import type { NextRequest } from "next/server";
 import { getDb } from "@/lib/mongodb";
 
 export function hasTrustedOrigin(request: Request): boolean {
