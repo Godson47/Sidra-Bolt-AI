@@ -3,7 +3,7 @@ import { createHash, randomBytes } from "node:crypto";
 import bcrypt from "bcryptjs";
 import { getDb } from "@/lib/mongodb";
 import { clearSession, createSession, getSessionUser } from "@/lib/auth";
-import { hasTrustedOrigin, rateLimit } from "@/lib/security";
+import { hasTrustedOrigin, rateLimit, readJsonLimited } from "@/lib/security";
 
 export const runtime = "nodejs";
 const hash = (value: string) => createHash("sha256").update(value).digest("hex");
@@ -32,10 +32,11 @@ export async function POST(request: Request) {
     if (Number.isFinite(contentLength) && contentLength > 16_384) {
       return NextResponse.json({ error: "Request is too large." }, { status: 413, headers: { "Cache-Control": "no-store" } });
     }
-    let body: unknown;
-    try { body = await request.json(); } catch {
-      return NextResponse.json({ error: "Please submit a valid request." }, { status: 400, headers: { "Cache-Control": "no-store" } });
+    const parsed = await readJsonLimited(request, 16_384);
+    if (!parsed.ok) {
+      return NextResponse.json({ error: parsed.status === 413 ? "Request is too large." : "Please submit a valid request." }, { status: parsed.status, headers: { "Cache-Control": "no-store" } });
     }
+    const body: unknown = parsed.value;
     if (!body || typeof body !== "object" || Array.isArray(body)) {
       return NextResponse.json({ error: "Please submit a valid request." }, { status: 400, headers: { "Cache-Control": "no-store" } });
     }
