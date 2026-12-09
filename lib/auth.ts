@@ -10,8 +10,8 @@ const secret = () => {
   return new TextEncoder().encode(value);
 };
 export type SessionUser = { id: string; email: string; user_metadata: { full_name: string } };
-export async function createSession(user: { _id: ObjectId; email: string; fullName: string }) {
-  const token = await new SignJWT({ email: user.email, fullName: user.fullName })
+export async function createSession(user: { _id: ObjectId; email: string; fullName: string; sessionVersion?: number }) {
+  const token = await new SignJWT({ email: user.email, fullName: user.fullName, sv: user.sessionVersion ?? 0 })
     .setProtectedHeader({ alg: "HS256" }).setSubject(user._id.toString())
     .setIssuedAt().setExpirationTime("7d").sign(secret());
   const jar = await cookies();
@@ -26,7 +26,14 @@ export async function getSessionUser(): Promise<SessionUser | null> {
     const token = (await cookies()).get(COOKIE)?.value;
     if (!token) return null;
     const { payload } = await jwtVerify(token, secret());
-    if (!payload.sub || typeof payload.email !== "string") return null;
+    if (!payload.sub || typeof payload.email !== "string" || !ObjectId.isValid(payload.sub)) return null;
+    const tokenVersion = typeof payload.sv === "number" && Number.isSafeInteger(payload.sv) ? payload.sv : 0;
+    const db = await getDb();
+    const record = await db.collection("users").findOne(
+      { _id: new ObjectId(payload.sub), email: payload.email },
+      { projection: { sessionVersion: 1 } },
+    );
+    if (!record || (typeof record.sessionVersion === "number" ? record.sessionVersion : 0) !== tokenVersion) return null;
     return { id: payload.sub, email: payload.email, user_metadata: { full_name: typeof payload.fullName === "string" ? payload.fullName : "" } };
   } catch { return null; }
 }
