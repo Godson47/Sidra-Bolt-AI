@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { ObjectId } from "mongodb";
 import { getDb } from "@/lib/mongodb";
 import { requireUser } from "@/lib/auth";
-import { hasTrustedOrigin, rateLimit } from "@/lib/security";
+import { hasTrustedOrigin, rateLimit, readJsonLimited } from "@/lib/security";
 export const runtime = "nodejs";
 export async function GET() {
   try {
@@ -22,8 +22,9 @@ export async function POST(request: Request) {
     if (Number.isFinite(contentLength) && contentLength > 256_000) return NextResponse.json({ error: "Guide payload is too large." }, { status: 413 });
     const user = await requireUser();
     if (!user) return NextResponse.json({ error: "Sign in to save guides." }, { status: 401 });
-    let body: unknown;
-    try { body = await request.json(); } catch { return NextResponse.json({ error: "Please submit a valid guide." }, { status: 400 }); }
+    const parsed = await readJsonLimited(request, 256_000);
+    if (!parsed.ok) return NextResponse.json({ error: parsed.status === 413 ? "Guide payload is too large." : "Please submit a valid guide." }, { status: parsed.status, headers: { "Cache-Control": "no-store" } });
+    const body = parsed.value;
     if (!body || typeof body !== "object" || Array.isArray(body)) return NextResponse.json({ error: "Please submit a valid guide." }, { status: 400 });
     const data = body as Record<string, unknown>;
     const title = typeof data.title === "string" ? data.title.trim().slice(0,240) : "";
