@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { hasTrustedOrigin, rateLimit } from "@/lib/security";
+import { hasTrustedOrigin, rateLimit, readJsonLimited } from "@/lib/security";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -60,12 +60,14 @@ export async function POST(request: Request) {
     if (Number.isFinite(contentLength) && contentLength > 6_000_000) {
       return NextResponse.json({ error: "Request is too large. Please use a smaller image." }, { status: 413, headers: { "Cache-Control": "no-store" } });
     }
-    let body: unknown;
-    try {
-      body = await request.json();
-    } catch {
-      return NextResponse.json({ error: "Please submit a valid request and try again." }, { status: 400 });
+    const parsed = await readJsonLimited(request, 6_000_000);
+    if (!parsed.ok) {
+      return NextResponse.json(
+        { error: parsed.status === 413 ? "Request is too large. Please use a smaller image." : "Please submit a valid request and try again." },
+        { status: parsed.status, headers: { "Cache-Control": "no-store" } }
+      );
     }
+    const body: unknown = parsed.value;
 
     if (!isRecord(body)) {
       return NextResponse.json({ error: "Please submit a valid request and try again." }, { status: 400 });
