@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { ObjectId } from "mongodb";
 import { getDb } from "@/lib/mongodb";
 import { requireUser } from "@/lib/auth";
+import { hasTrustedOrigin, rateLimit } from "@/lib/security";
 export const runtime = "nodejs";
 export async function GET() {
   try {
@@ -10,20 +11,28 @@ export async function GET() {
     const db = await getDb();
     const rows = await db.collection("saved_tasks").find({ userId: new ObjectId(user.id) }).sort({ createdAt: -1 }).limit(100).toArray();
     return NextResponse.json({ tasks: rows.map(r => ({ id: r._id.toString(), title: r.title, prompt: r.prompt, guide: r.guide, date: r.createdAt })) }, { headers: { "Cache-Control": "no-store" } });
-  } catch (error) { return NextResponse.json({ error: error instanceof Error ? error.message : "Could not load saved guides." }, { status: 503 }); }
+  } catch { return NextResponse.json({ error: "Could not load saved guides." }, { status: 503, headers: { "Cache-Control": "no-store" } }); }
 }
 export async function POST(request: Request) {
   try {
+    if (!hasTrustedOrigin(request)) return NextResponse.json({ error: "Request origin is not allowed." }, { status: 403 });
+    const quota = await rateLimit(request, "save-guide", 30);
+    if (!quota.allowed) return NextResponse.json({ error: "Too many save requests. Please wait and try again." }, { status: 429, headers: { "Retry-After": String(quota.retryAfterSeconds), "Cache-Control": "no-store" } });
+    const contentLength = Number(request.headers.get("content-length") || "0");
+    if (Number.isFinite(contentLength) && contentLength > 256_000) return NextResponse.json({ error: "Guide payload is too large." }, { status: 413 });
     const user = await requireUser();
     if (!user) return NextResponse.json({ error: "Sign in to save guides." }, { status: 401 });
-    const body = await request.json();
-    const title = typeof body.title === "string" ? body.title.trim().slice(0,240) : "";
-    const prompt = typeof body.prompt === "string" ? body.prompt.trim().slice(0,4000) : "";
-    const guide = body.guide;
+    let body: unknown;
+    try { body = await request.json(); } catch { return NextResponse.json({ error: "Please submit a valid guide." }, { status: 400 }); }
+    if (!body || typeof body !== "object" || Array.isArray(body)) return NextResponse.json({ error: "Please submit a valid guide." }, { status: 400 });
+    const data = body as Record<string, unknown>;
+    const title = typeof data.title === "string" ? data.title.trim().slice(0,240) : "";
+    const prompt = typeof data.prompt === "string" ? data.prompt.trim().slice(0,4000) : "";
+    const guide = data.guide;
     if (!title || !prompt || !guide || !Array.isArray(guide.steps) || !guide.steps.length) return NextResponse.json({ error: "A valid guide is required." }, { status: 400 });
     const db = await getDb();
     const now = new Date();
     const result = await db.collection("saved_tasks").insertOne({ userId: new ObjectId(user.id), title, prompt, guide, createdAt: now });
     return NextResponse.json({ task: { id: result.insertedId.toString(), title, prompt, guide, date: now } }, { status: 201 });
-  } catch (error) { return NextResponse.json({ error: error instanceof Error ? error.message : "Could not save this guide." }, { status: 503 }); }
+  } catch { return NextResponse.json({ error: "Could not save this guide." }, { status: 503, headers: { "Cache-Control": "no-store" } }); }
 }
