@@ -3,6 +3,7 @@ import { createHash, randomBytes } from "node:crypto";
 import bcrypt from "bcryptjs";
 import { getDb } from "@/lib/mongodb";
 import { clearSession, createSession, getSessionUser } from "@/lib/auth";
+import { hasTrustedOrigin, rateLimit } from "@/lib/security";
 
 export const runtime = "nodejs";
 const hash = (value: string) => createHash("sha256").update(value).digest("hex");
@@ -18,8 +19,27 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
-    const body = await request.json();
-    const action = String(body.action || "");
+    if (!hasTrustedOrigin(request)) {
+      return NextResponse.json({ error: "Request origin is not allowed." }, { status: 403, headers: { "Cache-Control": "no-store" } });
+    }
+    const quota = await rateLimit(request, "auth", 20);
+    if (!quota.allowed) {
+      return NextResponse.json({ error: "Too many authentication requests. Please wait and try again." }, {
+        status: 429, headers: { "Cache-Control": "no-store", "Retry-After": String(quota.retryAfterSeconds) }
+      });
+    }
+    const contentLength = Number(request.headers.get("content-length") || "0");
+    if (Number.isFinite(contentLength) && contentLength > 16_384) {
+      return NextResponse.json({ error: "Request is too large." }, { status: 413, headers: { "Cache-Control": "no-store" } });
+    }
+    let body: unknown;
+    try { body = await request.json(); } catch {
+      return NextResponse.json({ error: "Please submit a valid request." }, { status: 400, headers: { "Cache-Control": "no-store" } });
+    }
+    if (!body || typeof body !== "object" || Array.isArray(body)) {
+      return NextResponse.json({ error: "Please submit a valid request." }, { status: 400, headers: { "Cache-Control": "no-store" } });
+    }
+    const action = String((body as Record<string, unknown>).action || "");
 
     if (action === "signout") {
       await clearSession();
