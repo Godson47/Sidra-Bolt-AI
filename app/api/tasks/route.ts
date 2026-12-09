@@ -30,7 +30,24 @@ export async function POST(request: Request) {
     const title = typeof data.title === "string" ? data.title.trim().slice(0,240) : "";
     const prompt = typeof data.prompt === "string" ? data.prompt.trim().slice(0,4000) : "";
     const guide = data.guide;
-    if (!title || !prompt || !guide || !Array.isArray(guide.steps) || !guide.steps.length) return NextResponse.json({ error: "A valid guide is required." }, { status: 400 });
+    if (!title || !prompt || !guide || typeof guide !== "object" || Array.isArray(guide)) {
+      return NextResponse.json({ error: "A valid guide is required." }, { status: 400 });
+    }
+    const guideData = guide as Record<string, unknown>;
+    const steps = guideData.steps;
+    const validSteps = Array.isArray(steps) && steps.length >= 1 && steps.length <= 30 &&
+      steps.every((step) => !!step && typeof step === "object" && !Array.isArray(step) &&
+        typeof (step as Record<string, unknown>).title === "string" &&
+        (step as Record<string, unknown>).title !== "" &&
+        typeof (step as Record<string, unknown>).detail === "string" &&
+        (step as Record<string, unknown>).detail !== "" &&
+        ((step as Record<string, unknown>).tip === undefined || typeof (step as Record<string, unknown>).tip === "string"));
+    const validList = (value: unknown) => value === undefined ||
+      (Array.isArray(value) && value.length <= 30 && value.every((item) => typeof item === "string" && item.length <= 1000));
+    if (typeof guideData.title !== "string" || !guideData.title.trim() || guideData.title.length > 240 ||
+        !validSteps || !validList(guideData.materials) || !validList(guideData.safety)) {
+      return NextResponse.json({ error: "The guide format is invalid. Generate it again and retry." }, { status: 400 });
+    }
     const db = await getDb();
     const now = new Date();
     const result = await db.collection("saved_tasks").insertOne({ userId: new ObjectId(user.id), title, prompt, guide, createdAt: now });
