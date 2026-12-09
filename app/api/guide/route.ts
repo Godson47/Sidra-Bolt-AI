@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { hasTrustedOrigin, rateLimit } from "@/lib/security";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -45,6 +46,20 @@ function validateGuide(value: unknown): value is Record<string, unknown> & {
 
 export async function POST(request: Request) {
   try {
+    if (!hasTrustedOrigin(request)) {
+      return NextResponse.json({ error: "Request origin is not allowed." }, { status: 403, headers: { "Cache-Control": "no-store" } });
+    }
+    const quota = await rateLimit(request, "guide", 10);
+    if (!quota.allowed) {
+      return NextResponse.json(
+        { error: "You've reached the guide request limit. Please wait before trying again." },
+        { status: 429, headers: { "Cache-Control": "no-store", "Retry-After": String(quota.retryAfterSeconds) } }
+      );
+    }
+    const contentLength = Number(request.headers.get("content-length") || "0");
+    if (Number.isFinite(contentLength) && contentLength > 6_000_000) {
+      return NextResponse.json({ error: "Request is too large. Please use a smaller image." }, { status: 413, headers: { "Cache-Control": "no-store" } });
+    }
     let body: unknown;
     try {
       body = await request.json();
