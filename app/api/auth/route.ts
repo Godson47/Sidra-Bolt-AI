@@ -39,7 +39,8 @@ export async function POST(request: Request) {
     if (!body || typeof body !== "object" || Array.isArray(body)) {
       return NextResponse.json({ error: "Please submit a valid request." }, { status: 400, headers: { "Cache-Control": "no-store" } });
     }
-    const action = String((body as Record<string, unknown>).action || "");
+    const data = body as Record<string, unknown>;
+    const action = String(data.action || "");
 
     if (action === "signout") {
       await clearSession();
@@ -55,9 +56,9 @@ export async function POST(request: Request) {
     const users = db.collection("users");
 
     if (action === "signup") {
-      const email = normalizeEmail(body.email);
-      const password = typeof body.password === "string" ? body.password : "";
-      const fullName = typeof body.fullName === "string" ? body.fullName.trim().slice(0, 100) : "";
+      const email = normalizeEmail(data.email);
+      const password = typeof data.password === "string" ? data.password : "";
+      const fullName = typeof data.fullName === "string" ? data.fullName.trim().slice(0, 100) : "";
       if (!email.includes("@") || password.length < 8 || !fullName) {
         return NextResponse.json({ error: "Enter your name, a valid email, and a password of at least 8 characters." }, { status: 400 });
       }
@@ -72,8 +73,8 @@ export async function POST(request: Request) {
     }
 
     if (action === "signin") {
-      const email = normalizeEmail(body.email);
-      const password = typeof body.password === "string" ? body.password : "";
+      const email = normalizeEmail(data.email);
+      const password = typeof data.password === "string" ? data.password : "";
       const record = await users.findOne({ email });
       if (!record || typeof record.passwordHash !== "string" || !(await bcrypt.compare(password, record.passwordHash))) {
         return NextResponse.json({ error: "Email or password is incorrect." }, { status: 401 });
@@ -83,7 +84,7 @@ export async function POST(request: Request) {
     }
 
     if (action === "forgot") {
-      const email = normalizeEmail(body.email);
+      const email = normalizeEmail(data.email);
       const record = await users.findOne({ email });
       // The public response is identical whether the account exists or email delivery succeeds.
       if (record) {
@@ -116,8 +117,8 @@ export async function POST(request: Request) {
     }
 
     if (action === "reset") {
-      const token = typeof body.token === "string" ? body.token : "";
-      const password = typeof body.password === "string" ? body.password : "";
+      const token = typeof data.token === "string" ? data.token : "";
+      const password = typeof data.password === "string" ? data.password : "";
       if (token.length < 32 || password.length < 8) {
         return NextResponse.json({ error: "Use a valid reset link and a password of at least 8 characters." }, { status: 400 });
       }
