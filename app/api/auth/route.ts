@@ -42,6 +42,13 @@ export async function POST(request: Request) {
     }
     const data = body as Record<string, unknown>;
     const action = String(data.action || "");
+    if (action === "forgot") {
+      const recoveryQuota = await rateLimit(request, "password-recovery", 3);
+      if (!recoveryQuota.allowed) return NextResponse.json(
+        { message: "If an account exists for that email, a password reset link is on its way." },
+        { status: 200, headers: { "Cache-Control": "no-store", "Retry-After": String(recoveryQuota.retryAfterSeconds) } }
+      );
+    }
 
     if (action === "signout") {
       await clearSession();
