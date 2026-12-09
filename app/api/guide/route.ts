@@ -86,9 +86,9 @@ export async function POST(request: Request) {
       );
     }
 
-    const configuredModel = process.env.GEMINI_MODEL?.trim() || "gemini-2.5-flash";
+    const configuredModel = process.env.GEMINI_MODEL?.trim() || "gemini-3.5-flash-lite";
     // Prevent environment-variable values from altering the request URL.
-    const model = /^[a-zA-Z0-9._-]{1,100}$/.test(configuredModel) ? configuredModel : "gemini-2.5-flash";
+    const model = /^[a-zA-Z0-9._-]{1,100}$/.test(configuredModel) ? configuredModel : "gemini-3.5-flash-lite";
     const parts: Array<Record<string, unknown>> = [{ text: prompt }];
     if (typeof body.image === "string" && body.image.length > 0) {
       const image = parseImageDataUrl(body.image);
