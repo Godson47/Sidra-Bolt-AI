@@ -1,5 +1,5 @@
 # SIDRA BOLT AI
-A warm, premium everyday AI guide for cooking, home tasks, repairs, and learning practical skills.
+A warm, premium everyday web-search guide for cooking, home tasks, repairs, and learning practical skills. The default guide flow searches the web and returns source-linked results without requiring a paid LLM API.
 
 ## Included
 - Golden-brown / ivory light theme and espresso / gold dark theme.
@@ -10,12 +10,12 @@ A warm, premium everyday AI guide for cooking, home tasks, repairs, and learning
 - Password hashing with bcrypt; single-use, expiring password-reset tokens stored as hashes.
 - Authenticated saved-guide history stored in MongoDB, scoped to the signed-in user.
 - Browser speech recognition for voice input and speech synthesis for reading guide steps aloud.
-- Image attachment and server-side OpenAI guide endpoint.
+- Server-side web search guide endpoint with source links; no Gemini/OpenAI/Claude API key required for searches.
+- Source snippets are shown as search results, not represented as AI-generated or independently verified answers.
 
 ## Configure environment variables
 Set these in Vercel Project Settings → Environment Variables (Production and Preview as appropriate):
-- `OPENAI_API_KEY`: server-only OpenAI API key.
-- `OPENAI_MODEL`: optional; defaults to `gpt-4o-mini`.
+- Web search currently uses DuckDuckGo's public HTML search interface and requires no API key. Availability, layout, and rate limits are controlled by the search provider and may change.
 - `MONGODB_URI`: MongoDB Atlas connection string. Keep this server-only; never use a NEXT_PUBLIC_ prefix.
 - `MONGODB_DB_NAME`: optional database name; defaults to `sidra_bolt`.
 - `AUTH_SECRET`: a cryptographically random secret of at least 32 characters used to sign sessions.
@@ -45,5 +45,5 @@ node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
 - Password reset email delivery needs Resend configuration. Reset tokens expire after 30 minutes and are single-use.
 - Hero storytelling uses photographic slides and CSS transitions. Short AI-generated video clips are not generated or hosted by this repository.
 - Voice input/output uses browser Web Speech APIs; unsupported browsers fall back to text.
-- Before public launch, add rate limiting and abuse protection to sign-up, reset, and AI routes; monitor AI spend; test account creation, session expiry, password reset, data isolation, and mobile/voice behavior. Publish privacy, terms, and contact pages.
+- Before public launch, test search result parsing and provider availability, add robust abuse protection to sign-up, reset, and search routes, and test account creation, session expiry, password reset, data isolation, and mobile/voice behavior. Publish privacy, terms, and contact pages.
 - Do not commit .env.local, MongoDB credentials, OpenAI keys, Resend keys, or AUTH_SECRET to source control.
