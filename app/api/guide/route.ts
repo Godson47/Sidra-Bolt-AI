@@ -1,10 +1,34 @@
 import { NextResponse } from "next/server";
-import { hasTrustedOrigin, rateLimit, readJsonLimited } from "@/lib/security";
+import { hasTrustedOrigin, readJsonLimited } from "@/lib/security";
 
 export const runtime = "nodejs";
 export const maxDuration = 20;
 
 type SearchResult = { title: string; url: string; snippet: string };
+
+const RATE_WINDOW_MS = 60_000;
+const RATE_LIMIT = 10;
+const requestBuckets = new Map<string, { count: number; resetAt: number }>();
+
+function checkLocalRateLimit(request: Request) {
+  const now = Date.now();
+  const ip = request.headers.get("x-real-ip") ||
+    request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
+    "unknown";
+  for (const [key, bucket] of requestBuckets) {
+    if (bucket.resetAt <= now) requestBuckets.delete(key);
+  }
+  const bucket = requestBuckets.get(ip);
+  if (!bucket || bucket.resetAt <= now) {
+    requestBuckets.set(ip, { count: 1, resetAt: now + RATE_WINDOW_MS });
+    return { allowed: true, retryAfterSeconds: 60 };
+  }
+  bucket.count += 1;
+  return {
+    allowed: bucket.count <= RATE_LIMIT,
+    retryAfterSeconds: Math.max(1, Math.ceil((bucket.resetAt - now) / 1000)),
+  };
+}
 
 function decodeHtml(value: string) {
   return value.replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#x27;|&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&nbsp;/g, " ").replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n)));
@@ -48,7 +72,9 @@ async function searchWeb(query: string): Promise<SearchResult[]> {
 export async function POST(request: Request) {
   try {
     if (!hasTrustedOrigin(request)) return NextResponse.json({ error: "Request origin is not allowed." }, { status: 403, headers: { "Cache-Control": "no-store" } });
-    const quota = await rateLimit(request, "guide", 10);
+    // Guest web search must work without MongoDB/auth configuration.
+    // This per-instance limiter is best-effort on serverless deployments.
+    const quota = checkLocalRateLimit(request);
     if (!quota.allowed) return NextResponse.json({ error: "You've reached the search limit. Please wait before trying again." }, { status: 429, headers: { "Cache-Control": "no-store", "Retry-After": String(quota.retryAfterSeconds) } });
     const parsed = await readJsonLimited(request, 6_000_000);
     if (!parsed.ok) return NextResponse.json({ error: parsed.status === 413 ? "Request is too large." : "Please submit a valid request and try again." }, { status: parsed.status, headers: { "Cache-Control": "no-store" } });
